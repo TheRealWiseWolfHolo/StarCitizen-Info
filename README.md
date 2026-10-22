@@ -355,6 +355,11 @@ network refresh. Use `--force` or `FORCE_SHIP_DETAILS_REFRESH=1` to bypass this 
 `PREVIOUS_SHIP_DETAILS_URLS` is still used as fallback SPViewer detail data when a
 real refresh runs.
 
+If StarCitizen.tools cannot provide the pledge vehicle list, the build reuses the
+last published `ship-details.json` without changing its `generatedAt` value. The
+independent RSI `ships.json` refresh and the remaining feed publication can then
+continue. The build fails if no valid previous ship detail payload is available.
+
 That writes the latest output to:
 
 - `docs/ships.json`

@@ -44,7 +44,10 @@ const SPVIEWER_DETAIL_READY_TIMEOUT_MS = parsePositiveInteger(
 );
 const SHIP_DETAILS_LIMIT = parsePositiveInteger(process.env.SHIP_DETAILS_LIMIT, 0);
 const PREVIOUS_SHIP_DETAILS_URLS = parseURLList(
-  process.env.PREVIOUS_SHIP_DETAILS_URLS ?? process.env.PREVIOUS_SHIP_DETAILS_URL
+  process.env.PREVIOUS_SHIP_DETAILS_URLS ??
+    process.env.PREVIOUS_SHIP_DETAILS_URL ??
+    "https://starcitizen-info.pages.dev/ship-details.json," +
+      "https://therealwisewolfholo.github.io/StarCitizen-Info/ship-details.json"
 );
 const PUBLISHED_SHIP_DETAILS_URLS = parseURLList(
   process.env.SHIP_DETAILS_FRESHNESS_URLS || "https://starcitizen-info.pages.dev/ship-details.json"
@@ -335,7 +338,17 @@ async function main() {
   }
 
   console.log(`Fetching vehicle list from ${LIST_API_URL}`);
-  const baseEntries = await fetchPledgeVehicleEntries();
+  let baseEntries;
+  try {
+    baseEntries = await fetchPledgeVehicleEntries();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`StarCitizen.tools vehicle list is unavailable: ${reason}`);
+    if (await reusePreviousShipDetailsOutput()) {
+      return;
+    }
+    throw error;
+  }
   const generatedAt = new Date().toISOString();
   const details = await buildShipDetails(baseEntries, generatedAt);
   const storeAvailabilityIndex = await loadStoreAvailabilityIndex();
@@ -387,6 +400,31 @@ async function shouldReuseFreshShipDetailsOutput() {
       reusablePayload.nextRefreshAt
   );
   return true;
+}
+
+async function reusePreviousShipDetailsOutput() {
+  for (const url of PREVIOUS_SHIP_DETAILS_URLS) {
+    try {
+      const payload = await loadPublishedShipDetailsPayloadFromURL(url);
+      const snapshot = previousShipDetailSnapshotFromPayload(payload);
+      if (!snapshot.ships.length || !snapshot.generatedAt || !Number.isFinite(Date.parse(snapshot.generatedAt))) {
+        throw new Error("published payload did not contain valid generatedAt and ships");
+      }
+
+      await mkdir(docsDir, { recursive: true });
+      await writeFile(outputPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
+      console.warn(
+        `Reused ship details from ${url} after vehicle list failure; ` +
+          `preserved original generatedAt ${snapshot.generatedAt}`
+      );
+      return true;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(`Could not reuse previous ship details from ${url}: ${reason}`);
+    }
+  }
+
+  return false;
 }
 
 async function loadFreshPublishedShipDetailsPayload() {
