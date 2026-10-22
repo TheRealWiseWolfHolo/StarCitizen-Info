@@ -921,14 +921,11 @@ async function main() {
   await mkdir(dirname(OUTPUT_PATH), { recursive: true });
 
   const { totalCount, ships } = await fetchAllShips();
-  let storeUpgradeOffers = [];
-  let storeUpgradeOfferFetchError = null;
-  try {
-    storeUpgradeOffers = await fetchStoreUpgradeOffers();
-  } catch (error) {
-    storeUpgradeOfferFetchError = error.message;
-    console.warn(`Unable to fetch store upgrade offers: ${error.message}`);
+  if (ships.length < 200) {
+    throw new Error(`RSI returned only ${ships.length} ships; refusing to publish an incomplete catalog.`);
   }
+  // A failed offer request must not publish an empty WBCCU feed with a fresh timestamp.
+  const storeUpgradeOffers = await fetchStoreUpgradeOffers();
   const normalizedShips = appendSyntheticShipVariants(
     ships.map(normalizeShip)
   )
@@ -953,7 +950,6 @@ async function main() {
     totalCount,
     syntheticCount,
     storeUpgradeOfferCount: storeUpgradeOffers.length,
-    ...(storeUpgradeOfferFetchError ? { storeUpgradeOfferFetchError } : {}),
     summary: buildSummary(mirroredOutput.ships),
     manufacturers: buildManufacturerDirectory(
       mirroredOutput.ships.map((ship) => ship.manufacturer)
