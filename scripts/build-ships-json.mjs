@@ -44,7 +44,37 @@ const SHIP_NAME_OVERRIDES = new Map([
   ["Hammerhead Best In Show Edition 2949", "Hammerhead 2949 Best in Show"],
   ["Reclaimer Best In Show Edition 2949", "Reclaimer 2949 Best in Show"]
 ]);
+const CONSTELLATION_MK_IV_LEGACY_NAMES = new Map([
+  ["Constellation Mk IV Andromeda", "Constellation Andromeda"],
+  ["Constellation Mk IV Aquila", "Constellation Aquila"],
+  ["Constellation Mk IV Phoenix", "Constellation Phoenix"],
+  ["Constellation Mk IV Taurus", "Constellation Taurus"]
+]);
 const SYNTHETIC_SHIP_VARIANTS = [
+  {
+    // RSI no longer includes this limited variant in the pledge ship listing.
+    // Preserve its last published, distinct record rather than using Phoenix
+    // imagery or silently dropping its MSRP and role.
+    name: "Constellation Mk IV Phoenix Emerald",
+    sourceName: "Constellation Mk IV Phoenix",
+    canonicalName: "Constellation Mk IV Phoenix Emerald",
+    equivalentNames: ["Constellation Phoenix Emerald"],
+    aliases: ["Constellation Phoenix Emerald"],
+    thumbnailUrl: "https://robertsspaceindustries.com/i/0de3a7751934fa99af9f97b82f213264dc48564f/resize(1820,1024,cover,ADdPNihJzmPbNuTnFsH1DqUeqBRpXdSXVVtgJTyDDgscGKrzJuoFjResipDjw3i1JRppQ6EUgPvJD8WH4SsnGnzrr)/source.webp",
+    overrides: {
+      slug: "11fgef6c3lmni",
+      url: "https://robertsspaceindustries.com/pledge/ships/rsi-constellation/Constellation-Phoenix-Emerald",
+      type: "exploration",
+      focus: "Touring",
+      minCrew: 3,
+      maxCrew: 4,
+      msrpCentsUsd: 35000,
+      msrpUsd: 350,
+      purchasable: false,
+      storeAvailable: false,
+      storeAvailability: "Unavailable"
+    }
+  },
   {
     name: "A.T.L.S.",
     sourceName: "ATLS",
@@ -356,6 +386,7 @@ function isWarbondSku(sku) {
 
 function normalizeShip(resource) {
   const normalizedName = normalizeShipName(resource.name ?? resource.title ?? null);
+  const legacyConstellationName = CONSTELLATION_MK_IV_LEGACY_NAMES.get(normalizedName);
   const thumbnailUrls = createThumbnailUrls(resource.imageComposer);
   const msrpCentsUsd =
     typeof resource.msrp === "number" && Number.isFinite(resource.msrp)
@@ -370,6 +401,7 @@ function normalizeShip(resource) {
     id: String(resource.id ?? ""),
     title: normalizedName,
     name: normalizedName,
+    ...(legacyConstellationName ? { aliases: [legacyConstellationName] } : {}),
     slug: resource.slug ?? null,
     url: absoluteUrl(resource.url),
     manufacturerId:
@@ -533,7 +565,8 @@ function appendSyntheticShipVariants(ships) {
   }, 0);
 
   for (const variant of SYNTHETIC_SHIP_VARIANTS) {
-    if (existingNames.has(variant.name)) {
+    if (existingNames.has(variant.name) ||
+        variant.equivalentNames?.some((name) => existingNames.has(name))) {
       continue;
     }
 
@@ -586,6 +619,27 @@ function appendSyntheticShipVariants(ships) {
   }
 
   return ships;
+}
+
+function validateConstellationCoverage(ships) {
+  for (const [currentName, legacyName] of CONSTELLATION_MK_IV_LEGACY_NAMES) {
+    const current = ships.find((ship) => ship.name === currentName);
+    const legacy = ships.find((ship) => ship.name === legacyName);
+    if (!current && !legacy) {
+      throw new Error(`Missing Constellation variant: ${currentName}`);
+    }
+    if (current && !current.aliases?.includes(legacyName)) {
+      throw new Error(`${currentName} is missing its legacy name alias.`);
+    }
+  }
+
+  const emerald = ships.find((ship) =>
+    ["Constellation Mk IV Phoenix Emerald", "Constellation Phoenix Emerald"].includes(ship.name)
+  );
+  if (!emerald || !Number.isFinite(emerald.msrpUsd) ||
+      !emerald.thumbnailUrl || !emerald.focus) {
+    throw new Error("Constellation Phoenix Emerald is missing price, image, or role data.");
+  }
 }
 
 function buildSummary(ships) {
@@ -930,6 +984,7 @@ async function main() {
     ships.map(normalizeShip)
   )
     .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? ""));
+  validateConstellationCoverage(normalizedShips);
   const mirroredOutput = await mirrorShipMedia(normalizedShips);
   const syntheticCount = Math.max(0, normalizedShips.length - totalCount);
 
@@ -974,7 +1029,11 @@ async function main() {
   console.log(`Wrote ${mirroredOutput.resources.length} mirrored media resources to ${MEDIA_OUTPUT_PATH}`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === __filename) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
+
+export { appendSyntheticShipVariants, normalizeShip, validateConstellationCoverage };
