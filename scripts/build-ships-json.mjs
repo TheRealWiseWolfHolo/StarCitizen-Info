@@ -6,6 +6,7 @@ import {
   buildManufacturerDirectory,
   resolveManufacturer
 } from "./manufacturer-logos.mjs";
+import { fetchRSIGraphQLWithRetry } from "./rsi-graphql-retry.mjs";
 
 const ORIGIN = "https://robertsspaceindustries.com";
 const GRAPHQL_URL = `${ORIGIN}/graphql`;
@@ -686,7 +687,7 @@ function buildSummary(ships) {
 }
 
 async function fetchShipPage(page) {
-  const response = await fetch(GRAPHQL_URL, {
+  const response = await fetchRSIGraphQLWithRetry(GRAPHQL_URL, {
     method: "POST",
     headers: {
       "Accept": "application/json",
@@ -703,7 +704,7 @@ async function fetchShipPage(page) {
         query: SHIP_LIST_QUERY
       }
     ])
-  });
+  }, { label: `RSI ship catalog GraphQL page ${page}` });
 
   if (!response.ok) {
     throw new Error(`RSI GraphQL request failed with HTTP ${response.status}.`);
@@ -835,7 +836,7 @@ function storeUpgradeProbeSource(ships, targetShip, sku) {
 }
 
 async function fetchShipUpgradeDetails(targetShipID, sourceShipID) {
-  const response = await fetch(SHIP_UPGRADE_GRAPHQL_URL, {
+  const response = await fetchRSIGraphQLWithRetry(SHIP_UPGRADE_GRAPHQL_URL, {
     method: "POST",
     headers: {
       "Accept": "application/json",
@@ -853,7 +854,7 @@ async function fetchShipUpgradeDetails(targetShipID, sourceShipID) {
       },
       query: SHIP_UPGRADE_DETAILS_QUERY
     })
-  });
+  }, { label: "RSI ship upgrade detail GraphQL" });
 
   if (!response.ok) {
     throw new Error(`RSI ship upgrade detail GraphQL request failed with HTTP ${response.status}.`);
@@ -900,7 +901,7 @@ async function verifiedStoreUpgradeOffer(ships, ship, sku) {
 }
 
 async function fetchStoreUpgradeOffers() {
-  const response = await fetch(SHIP_UPGRADE_GRAPHQL_URL, {
+  const response = await fetchRSIGraphQLWithRetry(SHIP_UPGRADE_GRAPHQL_URL, {
     method: "POST",
     headers: {
       "Accept": "application/json",
@@ -915,7 +916,7 @@ async function fetchStoreUpgradeOffers() {
       variables: {},
       query: SHIP_UPGRADE_QUERY
     })
-  });
+  }, { label: "RSI ship upgrade GraphQL" });
 
   if (!response.ok) {
     throw new Error(`RSI ship upgrade GraphQL request failed with HTTP ${response.status}.`);

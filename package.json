@@ -7,7 +7,8 @@
     "build": "node scripts/build-ships-json.mjs && node scripts/build-ship-details-json.mjs && node scripts/build-item-translations-json.mjs && node scripts/build-events-json.mjs",
     "build:events": "node scripts/build-events-json.mjs",
     "test:events": "EVENTS_SKIP_REMOTE=1 node scripts/test-events-json.mjs",
-    "test:ships": "node scripts/test-constellation-ships.mjs"
+    "test:ships": "node scripts/test-constellation-ships.mjs",
+    "test:retry": "node --test scripts/test-rsi-graphql-retry.mjs"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

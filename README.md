@@ -46,6 +46,12 @@ The feed is built from:
 - annual anticipated-event templates:
   - `data/events/anticipated-events.json`
 
+Read-only RSI GraphQL requests retry HTTP 403, 408, 429, and selected server
+errors, plus transient network failures, up to three times with 5, 10, and
+20-second delays. A persistent failure still stops the build, leaving the
+previous published catalog in place. Build logs include the HTTP status and
+CF-Ray identifier when RSI provides one, without logging response bodies.
+
 ## Credits And Data Attribution
 
 - [SPViewer](https://www.spviewer.eu/) provides the ship performance/detail data used by `docs/ship-details.json`.
