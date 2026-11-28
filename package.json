@@ -4,11 +4,15 @@
   "type": "module",
   "scripts": {
     "prebuild": "playwright install chromium",
-    "build": "node scripts/build-ships-json.mjs && node scripts/build-ship-details-json.mjs && node scripts/build-item-translations-json.mjs && node scripts/build-events-json.mjs",
+    "build": "node scripts/build-feeds.mjs",
     "build:events": "node scripts/build-events-json.mjs",
     "test:events": "EVENTS_SKIP_REMOTE=1 node scripts/test-events-json.mjs",
     "test:ships": "node scripts/test-constellation-ships.mjs",
-    "test:retry": "node --test scripts/test-rsi-graphql-retry.mjs"
+    "test:retry": "node --test scripts/test-rsi-graphql-retry.mjs",
+    "build:details": "node scripts/build-feeds.mjs --details",
+    "test:recovery": "node --test scripts/test-rsi-graphql-retry.mjs scripts/test-feed-health.mjs scripts/test-browser-comparison.mjs",
+    "compare:collectors": "node scripts/compare-collectors.mjs",
+    "test:browser-offline": "node --test scripts/test-browser-offline.mjs"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

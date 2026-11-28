@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { boundedJSON, validateFeed } from "./feed-health.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const docsRoot = path.join(repositoryRoot, "docs");
@@ -10,7 +11,7 @@ const defaultBaseUrls = [
   "https://therealwisewolfholo.github.io/StarCitizen-Info",
 ];
 
-const baseUrls = (process.env.PUBLISHED_DOCS_BASE_URLS ?? defaultBaseUrls.join(","))
+let baseUrls = (process.env.PUBLISHED_DOCS_BASE_URLS ?? defaultBaseUrls.join(","))
   .split(",")
   .map((value) => value.trim())
   .filter(Boolean);
@@ -36,7 +37,7 @@ async function fetchPublishedFile(relativePath) {
     const url = urlFor(baseUrl, relativePath);
 
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(30_000), cache: "no-store" });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -146,6 +147,16 @@ if (baseUrls.length === 0) {
   throw new Error("PUBLISHED_DOCS_BASE_URLS did not contain any usable base URLs.");
 }
 
+const candidates = [];
+for (const baseUrl of baseUrls) {
+  try {
+    const payload = validateFeed(await boundedJSON(await fetch(urlFor(baseUrl, "ships.json"), { signal: AbortSignal.timeout(20_000), cache: "no-store" })), "ships");
+    candidates.push({ baseUrl, generatedAt: Date.parse(payload.generatedAt) });
+  } catch { console.warn("A published source was unavailable or invalid"); }
+}
+if (!candidates.length) throw new Error("No valid published catalog can be hydrated");
+candidates.sort((a, b) => b.generatedAt - a.generatedAt);
+baseUrls = [candidates[0].baseUrl];
 const mediaPaths = await hydrateTopLevelFiles();
 await hydrateReferencedMedia(mediaPaths);
 

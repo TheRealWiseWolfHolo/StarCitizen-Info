@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       event_only: ${{ steps.guard.outputs.event_only }}
     steps:
@@ -68,7 +68,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.event_only == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -93,6 +93,9 @@ jobs:
       - name: Generate event feed
         run: npm run build:events
 
+      - name: Update per-feed publication health
+        run: node --input-type=module -e 'import {writeFeedHealth} from "./scripts/feed-health.mjs"; await writeFeedHealth();'
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -106,7 +109,7 @@ jobs:
       - changes
       - build
     if: needs.changes.outputs.event_only == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

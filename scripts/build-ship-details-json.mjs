@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as cheerio from "cheerio";
 import { chromium } from "playwright";
+import { detailEntriesFromCatalog, hasUsableNewDetail } from "./detail-catalog-seed.mjs";
+import { preservePublishedDetails } from "./feed-health.mjs";
 import {
   buildManufacturerDirectory,
   resolveManufacturer
@@ -339,15 +341,21 @@ async function main() {
 
   console.log(`Fetching vehicle list from ${LIST_API_URL}`);
   let baseEntries;
+  let listSource = { name: "StarCitizen.tools", pageUrl: LIST_URL, apiUrl: LIST_API_URL };
   try {
     baseEntries = await fetchPledgeVehicleEntries();
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.warn(`StarCitizen.tools vehicle list is unavailable: ${reason}`);
-    if (await reusePreviousShipDetailsOutput()) {
-      return;
+    try {
+      const catalog = JSON.parse(await readFile(shipCatalogPath, "utf8"));
+      baseEntries = detailEntriesFromCatalog(catalog);
+      listSource = { name: "Published RSI ship catalog", pageUrl: catalog.source?.page ?? "https://robertsspaceindustries.com/en/pledge/ships", apiUrl: null };
+      console.warn("Using validated RSI catalog identities for the independent specification refresh");
+    } catch {
+      if (await reusePreviousShipDetailsOutput()) return;
+      throw new Error("No valid ship identity list or prior detail snapshot is available");
     }
-    throw error;
   }
   const generatedAt = new Date().toISOString();
   const details = await buildShipDetails(baseEntries, generatedAt);
@@ -357,10 +365,16 @@ async function main() {
     storeAvailabilityIndex.byName
   );
 
+  if (details.usedSpviewerFallback) {
+    // Retain the complete validated snapshot; a failed refresh must not drop old identities.
+    if (await reusePreviousShipDetailsOutput()) return;
+    throw new Error("No successful complete specification snapshot is available");
+  }
   const payload = {
-    generatedAt,
-    sourcePageUrl: LIST_URL,
-    sourceApiUrl: LIST_API_URL,
+    generatedAt: details.usedSpviewerFallback ? details.spviewerLastSuccessfulUpdateAt : generatedAt,
+    sourcePageUrl: listSource.pageUrl,
+    sourceApiUrl: listSource.apiUrl,
+    listSourceName: listSource.name,
     detailSourceUrl: SPVIEWER_ORIGIN,
     storeAvailabilitySource: storeAvailabilityIndex.source,
     detailSource: {
@@ -403,28 +417,13 @@ async function shouldReuseFreshShipDetailsOutput() {
 }
 
 async function reusePreviousShipDetailsOutput() {
-  for (const url of PREVIOUS_SHIP_DETAILS_URLS) {
-    try {
-      const payload = await loadPublishedShipDetailsPayloadFromURL(url);
-      const snapshot = previousShipDetailSnapshotFromPayload(payload);
-      if (!snapshot.ships.length || !snapshot.generatedAt || !Number.isFinite(Date.parse(snapshot.generatedAt))) {
-        throw new Error("published payload did not contain valid generatedAt and ships");
-      }
-
-      await mkdir(docsDir, { recursive: true });
-      await writeFile(outputPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
-      console.warn(
-        `Reused ship details from ${url} after vehicle list failure; ` +
-          `preserved original generatedAt ${snapshot.generatedAt}`
-      );
-      return true;
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      console.warn(`Could not reuse previous ship details from ${url}: ${reason}`);
-    }
+  try {
+    await preservePublishedDetails({ docs: docsDir });
+    return true;
+  } catch {
+    console.warn("No complete valid published ship detail snapshot was available");
+    return false;
   }
-
-  return false;
 }
 
 async function loadFreshPublishedShipDetailsPayload() {
@@ -469,6 +468,7 @@ async function loadFreshPublishedShipDetailsPayload() {
 async function loadPublishedShipDetailsPayloadFromURL(url) {
   const response = await fetch(url, {
     cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
     headers: {
       "user-agent": USER_AGENT,
       accept: "application/json"
@@ -516,8 +516,11 @@ async function buildShipDetails(baseEntries, generatedAt) {
 
   try {
     const scrapedShips = await buildSpviewerShipDetails(entriesToBuild);
-    const ships = await fillUnavailableSpviewerDetailsFromPreviousSnapshot(scrapedShips);
-    const usableDetailCount = ships.filter(hasUsableSpviewerDetail).length;
+    const ships = await fillUnavailableSpviewerDetailsFromPreviousSnapshot(
+      scrapedShips.map(ship => hasUsableSpviewerDetail(ship) ? { ...ship, specificationsUpdatedAt: generatedAt } : ship)
+    );
+    // Reused old records cannot make an unsuccessful scrape look freshly updated.
+    const usableDetailCount = scrapedShips.filter(hasUsableSpviewerDetail).length;
     const minimumUsableDetailCount = minimumUsableSpviewerDetailCount(entriesToBuild.length);
 
     if (usableDetailCount < minimumUsableDetailCount) {
@@ -819,7 +822,7 @@ function buildFallbackShipDetailsFromSnapshot(entries, previousSnapshot, reason)
     }
 
     reusedCount += 1;
-    return mergePreviousShipDetail(entry, previousShip);
+    return mergePreviousShipDetail(entry, previousShip, previousSnapshot.lastSuccessfulUpdateAt);
   });
 
   console.warn(
@@ -855,6 +858,7 @@ async function loadPreviousShipDetailSnapshotFromURL(url) {
   try {
     const response = await fetch(url, {
       cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
       headers: {
         "user-agent": USER_AGENT,
         accept: "application/json"
@@ -949,7 +953,7 @@ async function fillUnavailableSpviewerDetailsFromPreviousSnapshot(ships) {
     }
 
     reusedCount += 1;
-    return mergePreviousShipDetail(ship, previousShip);
+    return mergePreviousShipDetail(ship, previousShip, previousSnapshot.lastSuccessfulUpdateAt);
   });
 
   if (reusedCount > 0) {
@@ -1049,10 +1053,11 @@ function deriveStoreAvailability(storeAvailable) {
   return storeAvailable ? "Available" : "Unavailable";
 }
 
-function mergePreviousShipDetail(entry, previousShip) {
+function mergePreviousShipDetail(entry, previousShip, previousUpdatedAt) {
   return {
     ...previousShip,
     ...entry,
+    specificationsUpdatedAt: previousShip.specificationsUpdatedAt ?? previousUpdatedAt,
     description: previousShip.description ?? null,
     technicalSections: Array.isArray(previousShip.technicalSections) ? previousShip.technicalSections : [],
     specificationSections: Array.isArray(previousShip.specificationSections)
@@ -1193,6 +1198,7 @@ async function buildSpviewerShipDetails(entries) {
 
         try {
           const detailData = await scrapeSpviewerDetailPage(context, vehicle);
+          if (!hasUsableNewDetail(detailData)) throw new Error("SPViewer returned no usable specification sections");
           return {
             ...entry,
             description: detailData.description,
@@ -1319,7 +1325,7 @@ function buildSpviewerVehicleResolver(vehicles) {
 }
 
 function buildSpviewerNameCandidates(entry) {
-  const candidates = new Set([entry.name]);
+  const candidates = new Set([entry.name, ...(entry.aliases ?? [])]);
   const prefixes = SPVIEWER_MANUFACTURER_PREFIXES_BY_SLUG[entry.manufacturerSlug] ?? [];
 
   for (const prefix of prefixes) {
@@ -1860,6 +1866,7 @@ function wikiPagePathForTitle(title) {
 
 async function fetchText(url) {
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(20_000),
     headers: {
       "user-agent": USER_AGENT,
       accept: "text/html,application/xhtml+xml"
@@ -1875,6 +1882,7 @@ async function fetchText(url) {
 
 async function fetchJSON(url) {
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(20_000),
     headers: {
       "user-agent": USER_AGENT,
       accept: "application/json"

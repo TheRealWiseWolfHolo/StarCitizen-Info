@@ -275,9 +275,10 @@ const SHIP_UPGRADE_DETAILS_QUERY = `query getShipDetails($id: Int!, $fromShipId:
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const PROJECT_ROOT = resolve(__dirname, "..");
-const OUTPUT_PATH = resolve(PROJECT_ROOT, "docs", "ships.json");
-const RESOURCE_MANIFEST_OUTPUT_PATH = resolve(PROJECT_ROOT, "docs", "resource-manifest.json");
-const MEDIA_OUTPUT_PATH = resolve(PROJECT_ROOT, "docs", "media", "ships");
+const OUTPUT_DIRECTORY = process.env.CATALOG_OUTPUT_DIR ? resolve(process.env.CATALOG_OUTPUT_DIR) : resolve(PROJECT_ROOT, "docs");
+const OUTPUT_PATH = resolve(OUTPUT_DIRECTORY, "ships.json");
+const RESOURCE_MANIFEST_OUTPUT_PATH = resolve(OUTPUT_DIRECTORY, "resource-manifest.json");
+const MEDIA_OUTPUT_PATH = resolve(OUTPUT_DIRECTORY, "media", "ships");
 
 function buildQueryVariables(page) {
   return {
@@ -686,6 +687,8 @@ function buildSummary(ships) {
   };
 }
 
+let rsiFetcher = fetch;
+
 async function fetchShipPage(page) {
   const response = await fetchRSIGraphQLWithRetry(GRAPHQL_URL, {
     method: "POST",
@@ -704,7 +707,7 @@ async function fetchShipPage(page) {
         query: SHIP_LIST_QUERY
       }
     ])
-  }, { label: `RSI ship catalog GraphQL page ${page}` });
+  }, { label: `RSI ship catalog GraphQL page ${page}`, fetcher: rsiFetcher });
 
   if (!response.ok) {
     throw new Error(`RSI GraphQL request failed with HTTP ${response.status}.`);
@@ -854,7 +857,7 @@ async function fetchShipUpgradeDetails(targetShipID, sourceShipID) {
       },
       query: SHIP_UPGRADE_DETAILS_QUERY
     })
-  }, { label: "RSI ship upgrade detail GraphQL" });
+  }, { label: "RSI ship upgrade detail GraphQL", fetcher: rsiFetcher });
 
   if (!response.ok) {
     throw new Error(`RSI ship upgrade detail GraphQL request failed with HTTP ${response.status}.`);
@@ -916,7 +919,7 @@ async function fetchStoreUpgradeOffers() {
       variables: {},
       query: SHIP_UPGRADE_QUERY
     })
-  }, { label: "RSI ship upgrade GraphQL" });
+  }, { label: "RSI ship upgrade GraphQL", fetcher: rsiFetcher });
 
   if (!response.ok) {
     throw new Error(`RSI ship upgrade GraphQL request failed with HTTP ${response.status}.`);
@@ -986,7 +989,9 @@ async function main() {
   )
     .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? ""));
   validateConstellationCoverage(normalizedShips);
-  const mirroredOutput = await mirrorShipMedia(normalizedShips);
+  if (process.env.RSI_COMPARE_ONLY === "1" && !process.env.CATALOG_OUTPUT_DIR) throw new Error("Comparison requires an isolated output directory");
+  const mirroredOutput = process.env.RSI_COMPARE_ONLY === "1"
+    ? { ships: normalizedShips, resources: [] } : await mirrorShipMedia(normalizedShips);
   const syntheticCount = Math.max(0, normalizedShips.length - totalCount);
 
   const output = {
@@ -1031,10 +1036,18 @@ async function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
-  main().catch((error) => {
+  let transport;
+  const mode = process.env.RSI_COLLECTION_TRANSPORT ?? "direct";
+  Promise.resolve().then(async () => {
+    if (mode === "browser") {
+      transport = await (await import("./rsi-browser-fetch.mjs")).createBrowserFetcher();
+      rsiFetcher = transport.fetcher;
+    } else if (mode !== "direct") { throw new Error("Unknown RSI_COLLECTION_TRANSPORT"); }
+    await main();
+  }).catch((error) => {
     console.error(error);
     process.exitCode = 1;
-  });
+  }).finally(async () => { await transport?.close(); });
 }
 
 export { appendSyntheticShipVariants, normalizeShip, validateConstellationCoverage };

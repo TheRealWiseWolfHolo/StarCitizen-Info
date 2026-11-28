@@ -485,3 +485,53 @@ let feed = try JSONDecoder().decode(ShipFeed.self, from: data)
   - GitHub Pages serves the freshly generated artifact from the workflow instead.
 - Hangar item translations are manually curated source data copied into `docs/item-translations/*` by the build, so apps can fetch the dictionary without bundling it. Blank draft rows remain in `data/item-translations/*` until a translation is filled in.
 - If you ever want Cloudflare Pages instead, you can keep the same `docs` output and point Cloudflare at this repo.
+
+
+## Collection reliability and independent specifications
+
+The default `npm run build` collects live RSI catalog/prices/upgrade offers, preserves
+its newest valid published specification snapshot, then builds translations/events
+and `feed-health.json`. It no longer waits for SPViewer specifications. Existing
+ship-count, Constellation and live SKU verification gates remain mandatory. Failed
+live collection does not publish a fresh empty catalog. Preserved source timestamps
+are never advanced merely because another feed publishes.
+
+`npm run build:details` runs the slower specification job independently. The
+`Publish ship details` workflow runs daily and can be dispatched manually. It
+hydrates the newest validated published catalog and its referenced assets before
+refreshing details. If the wiki identity list is unavailable, validated existing
+RSI catalog names/aliases seed the existing SPViewer resolver; missing measurements
+stay unknown. A full specification fallback retains its last successful timestamp.
+No alternative community API or new data licence is introduced.
+
+RSI error logs contain status, a bounded operation label, elapsed time, attempt,
+coarse content type, validated Ray ID when present and failure classification.
+They exclude bodies, URLs, cookies and arbitrary headers. Explicit Cloudflare
+challenges stop; other transient failures use at most three delayed retries
+(15/45/120 seconds plus jitter), a 25-second attempt timeout, a five-minute request
+budget and applicable Retry-After guidance. A 403 without a challenge header remains
+unclassified. No challenge-solving or fingerprint spoofing is added.
+
+`npm run compare:collectors` compares the direct collector with ordinary isolated
+Playwright Chromium. Both use the same normalization and SKU checks. Temporary
+outputs are separate from `docs/`, images are not mirrored for the comparison,
+and only status/count/hash/equality results are retained. A mismatch can also
+reflect offers changing between the sequential runs. It never chooses production
+results. The existing full scheduled/manual workflow retains comparison reports
+for 14 days during an experiment ending **2026-12-04 00:00 UTC**; after that date
+the comparison makes no upstream requests. `COLLECTOR_COMPARISON_UNTIL` can set a
+new explicit experiment end for a later manual comparison.
+
+All publishing workflows pin Ubuntu 24.04 so the browser environment does not
+silently follow a newer unsupported Ubuntu release. Test with:
+
+```sh
+npm run test:ships
+npm run test:events
+npm run test:recovery
+npm run test:browser-offline
+```
+
+`feed-health.json` contains per-feed source timestamps and SHA-256 checksums. A
+fresh store catalog and old specifications are reported separately. Shared GitHub
+Pages publishing queues rather than cancelling an in-progress publication.
