@@ -535,3 +535,19 @@ npm run test:browser-offline
 `feed-health.json` contains per-feed source timestamps and SHA-256 checksums. A
 fresh store catalog and old specifications are reported separately. Shared GitHub
 Pages publishing queues rather than cancelling an in-progress publication.
+
+When live RSI collection fails in a Cloudflare Pages build, the build tries the
+independent GitHub Pages publication. GitHub continues collecting live data and
+never falls back to its own output. Recovery requires a catalog collected within
+18 hours, at least 200 ships, an offers array, matching timestamps and SHA-256
+checksums for all four feeds. It rejects a catalog older than the available current
+publication. Referenced media must download successfully; bounded reads, a total
+download budget, a three-minute deadline and path checks apply before replacing
+the build output. An unavailable, stale or invalid backup fails the build.
+
+Recovered publications report `collectionSource: "github-pages"` and the original
+`sourcePublishedBuildAt` in `feed-health.json`. Every feed retains its original
+collection timestamp and checksum, including old specifications. A new publication
+time indicates copying a verified snapshot, not another successful RSI request.
+This changes the collection network through the existing independent runner; it
+does not select a Cloudflare egress IP or attempt to solve upstream challenges.
