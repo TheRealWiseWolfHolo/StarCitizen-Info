@@ -10,7 +10,7 @@
     "test:ships": "node scripts/test-constellation-ships.mjs",
     "test:retry": "node --test scripts/test-rsi-graphql-retry.mjs",
     "build:details": "node scripts/build-feeds.mjs --details",
-    "test:recovery": "node --test scripts/test-rsi-graphql-retry.mjs scripts/test-feed-health.mjs scripts/test-browser-comparison.mjs",
+    "test:recovery": "node --test scripts/test-rsi-graphql-retry.mjs scripts/test-feed-health.mjs scripts/test-browser-comparison.mjs scripts/test-published-catalog-fallback.mjs",
     "compare:collectors": "node scripts/compare-collectors.mjs",
     "test:browser-offline": "node --test scripts/test-browser-offline.mjs"
   },
