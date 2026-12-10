@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   discoverBarCitizenLinks,
+  mergeEvents,
   parseBarCitizenDetail,
   projectAnticipatedEvent,
   stableEventID,
@@ -49,5 +51,23 @@ assert.equal(anticipated.schedule.startDate, "2027-01-29");
 assert.equal(anticipated.schedule.endDateExclusive, "2027-02-18");
 assert.equal(anticipated.dateConfidence, "anticipated");
 assert.deepEqual(validateEvent(anticipated), []);
+
+const officialEvents = JSON.parse(await readFile(new URL("../data/events/official-events.json", import.meta.url), "utf8"));
+const projections = JSON.parse(await readFile(new URL("../data/events/anticipated-events.json", import.meta.url), "utf8"));
+const confirmedLuminalia = officialEvents.events.find(({ id }) => id === "anticipated:luminalia:2026");
+const luminaliaTemplate = projections.events.find(({ seriesID }) => seriesID === "luminalia");
+const projectedLuminalia = projectAnticipatedEvent(luminaliaTemplate, projections.basedOnYear, "2026-12-11T12:00:00.000Z");
+assert.equal(confirmedLuminalia.id, projectedLuminalia.id);
+assert.equal(confirmedLuminalia.dateConfidence, "confirmed");
+assert.equal(confirmedLuminalia.schedule.startDate, "2026-12-10");
+assert.equal(confirmedLuminalia.schedule.endDateExclusive, "2026-12-23");
+assert.deepEqual(validateEvent(confirmedLuminalia), []);
+assert.deepEqual(mergeEvents([confirmedLuminalia, projectedLuminalia]), [confirmedLuminalia]);
+assert.deepEqual(mergeEvents([projectedLuminalia, confirmedLuminalia]), [confirmedLuminalia]);
+
+const nextLuminalia = projectAnticipatedEvent(luminaliaTemplate, projections.basedOnYear, "2027-01-01T12:00:00.000Z");
+assert.equal(nextLuminalia.id, "anticipated:luminalia:2027");
+assert.equal(nextLuminalia.dateConfidence, "anticipated");
+assert.deepEqual(mergeEvents([confirmedLuminalia, nextLuminalia]), [confirmedLuminalia, nextLuminalia]);
 
 console.log("Event feed tests passed.");

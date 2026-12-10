@@ -384,11 +384,14 @@ async function fetchBarCitizenEvents(generatedAt) {
   return { events, quarantined, discoveredCount: links.length };
 }
 
-function mergeEvents(events) {
+export function mergeEvents(events) {
   const byID = new Map();
   for (const event of events) {
     const existing = byID.get(event.id);
-    if (!existing || Date.parse(event.lastVerifiedAt) >= Date.parse(existing.lastVerifiedAt)) {
+    // Preserve a published confirmation over a newer projection of the same event.
+    if (existing?.dateConfidence === "confirmed" && event.dateConfidence === "anticipated") continue;
+    const confirmsProjection = existing?.dateConfidence === "anticipated" && event.dateConfidence === "confirmed";
+    if (!existing || confirmsProjection || Date.parse(event.lastVerifiedAt) >= Date.parse(existing.lastVerifiedAt)) {
       byID.set(event.id, event);
     }
   }
