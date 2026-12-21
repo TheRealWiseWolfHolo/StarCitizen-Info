@@ -12,7 +12,7 @@ export async function buildFeeds({ run = runScript, recover = recoverPublishedCa
   details = process.argv.includes("--details") } = {}) {
   // Slow specifications have their own workflow; store collection never waits for a scrape.
   if (details) {
-    await run("build-ship-details-json.mjs");
+    await run("build-matrix-details.mjs");
   } else {
     try { await run("build-ships-json.mjs"); }
     catch (error) {

@@ -85,6 +85,7 @@ const SYNTHETIC_SHIP_VARIANTS = [
   {
     name: "Gladius Dunlevy",
     sourceName: "Gladius",
+    overrides: { purchasable: false },
     thumbnailUrl: "https://media.robertsspaceindustries.com/nuv5c3lkfqrbd/source.jpg"
   },
   {
@@ -596,6 +597,9 @@ function appendSyntheticShipVariants(ships) {
       new Set([...(variant.aliases ?? []), ...(hiddenInCatalog ? [variant.name] : [])].filter(Boolean))
     );
 
+    // Separate reward editions can override their base model's sale flag.
+    // The app displays the derived label before consulting the details feed.
+    const purchasable = variant.overrides?.purchasable ?? sourceShip.purchasable;
     nextSyntheticID += 1;
     ships.push({
       ...sourceShipFields,
@@ -603,6 +607,9 @@ function appendSyntheticShipVariants(ships) {
       title: variant.name,
       name: variant.name,
       ...(variant.overrides ?? {}),
+      purchasable,
+      storeAvailable: purchasable,
+      storeAvailability: deriveStoreAvailability(purchasable),
       ...(canonicalName ? { canonicalName } : {}),
       ...(displayDuplicateOf ? { displayDuplicateOf } : {}),
       ...(hiddenInCatalog ? { hiddenInCatalog } : {}),
@@ -1050,4 +1057,4 @@ if (process.argv[1] && resolve(process.argv[1]) === __filename) {
   }).finally(async () => { await transport?.close(); });
 }
 
-export { appendSyntheticShipVariants, normalizeShip, validateConstellationCoverage };
+export { appendSyntheticShipVariants, normalizeShip, normalizeShipName, validateConstellationCoverage };

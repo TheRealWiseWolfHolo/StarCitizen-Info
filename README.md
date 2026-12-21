@@ -1,13 +1,13 @@
 # StarCitizen-Info
 
-Public Star Citizen ship and event data feeds generated from official RSI sources, StarCitizen.tools, SPViewer, and Bar Citizens International.
+Public Star Citizen ship and event data feeds generated from official RSI sources, StarCitizen.tools, and Bar Citizens International.
 
 ## What It Publishes
 
 - `ships.json`
   - JSON feed your mobile app can fetch directly, including current public Warbond CCU offers from the RSI ship upgrade app
 - `ship-details.json`
-  - detailed ship metadata that keeps size, crew, status, and pledge availability from the StarCitizen.tools pledge vehicle list while sourcing component and weapon loadouts from SPViewer
+  - RSI Ship Matrix specifications and equipment with StarCitizen.tools Bucket metadata
 - `limited-ships.json`
   - alpha feed of timed limited-ship purchase targets for Hangar Express cart automation
 - `events.json`
@@ -31,10 +31,10 @@ The feed is built from:
   - `https://robertsspaceindustries.com/graphql`
 - source ship upgrade GraphQL endpoint:
   - `https://robertsspaceindustries.com/pledge-store/api/upgrade/v2/graphql`
-- source ship detail pages:
-  - `https://starcitizen.tools/List_of_pledge_vehicles`
-- source component and weapon detail pages:
-  - `https://www.spviewer.eu/`
+- [RSI Ship Matrix](https://robertsspaceindustries.com/en/ship-matrix) specifications and equipment
+  - `https://robertsspaceindustries.com/ship-matrix/index`
+- [StarCitizen.tools](https://starcitizen.tools/) vehicle and entity records
+  - `https://starcitizen.tools/api.php?action=bucket`
 - curated item translation source:
   - `data/item-translations/zh-Hans.json`
 - official event source:
@@ -54,9 +54,8 @@ CF-Ray identifier when RSI provides one, without logging response bodies.
 
 ## Credits And Data Attribution
 
-- [SPViewer](https://www.spviewer.eu/) provides the ship performance/detail data used by `docs/ship-details.json`.
-- SPViewer-backed fields include `description`, `technicalSections`, `specificationSections`, `componentEntries`, `weaponsUtilityEntries`, `componentSummary`, `weaponsUtilitySummary`, `spviewerId`, `spviewerName`, and `spviewerPageUrl`.
-- StarCitizen.tools provides the pledge vehicle list metadata preserved in `docs/ship-details.json`, including ship names, source page URLs, manufacturer names, size, crew, in-game status, and pledge availability.
+- RSI Ship Matrix supplies measurements, descriptions, crew and stock loadouts. These are website specifications with no guaranteed LIVE build.
+- StarCitizen.tools supplies pledge classifications, entity IDs and supplemental vehicle information. Each matched ship links to its source page. Historical SPViewer snapshots retain their original attribution.
 - RSI provides the pledge ship listing, MSRP data, current store availability, public Warbond ship upgrade offers, production status, and source ship media mirrored by `docs/ships.json`.
 - Item translations are manually curated in this repository and are not machine translated during the build.
 - Official event dates are manually verified against CIG Comm-Link announcements. Bar Citizen dates are imported from Bar Citizens International, validated, and quarantined when a range is suspicious.
@@ -181,155 +180,16 @@ CF-Ray identifier when RSI provides one, without logging response bodies.
 }
 ```
 
-`docs/ship-details.json` adds SPViewer-backed ship specifications while preserving list-source metadata:
+### Ship details
 
-```json
-{
-  "generatedAt": "2026-04-23T00:00:00.000Z",
-  "sourcePageUrl": "https://starcitizen.tools/List_of_pledge_vehicles",
-  "detailSourceUrl": "https://www.spviewer.eu",
-  "storeAvailabilitySource": {
-    "name": "Roberts Space Industries pledge ship listing",
-    "url": "https://robertsspaceindustries.com/en/pledge/ships?sale=true&sale=false&sortField=name&sortDirection=asc",
-    "field": "purchasable"
-  },
-  "detailSource": {
-    "name": "SPViewer",
-    "url": "https://www.spviewer.eu",
-    "lastSuccessfulUpdateAt": "2026-04-23T00:00:00.000Z",
-    "usedFallback": false,
-    "fallbackReason": null
-  },
-  "shipCount": 255,
-  "manufacturers": [
-    {
-      "slug": "origin-jumpworks",
-      "name": "Origin Jumpworks",
-      "logos": {
-        "default": {
-          "path": "media/manufacturers/origin-jumpworks/black.png",
-          "primaryUrl": "https://starcitizen-info.pages.dev/media/manufacturers/origin-jumpworks/black.png",
-          "fallbackUrl": "https://therealwisewolfholo.github.io/StarCitizen-Info/media/manufacturers/origin-jumpworks/black.png"
-        }
-      }
-    }
-  ],
-  "ships": [
-    {
-      "name": "100i",
-      "pageUrl": "https://starcitizen.tools/100i",
-      "manufacturerSlug": "origin-jumpworks",
-      "size": "Small",
-      "minCrew": 1,
-      "maxCrew": 1,
-      "technicalSpecs": [
-        { "label": "Length", "value": "19 m" }
-      ],
-      "specificationSections": [
-        {
-          "tab": "Weapons & Utility",
-          "title": "Weapons",
-          "items": [
-            {
-              "name": "CF-337 Panther Repeater",
-              "count": 2,
-              "size": "S3",
-              "subtitle": "1,500 HP · A"
-            }
-          ],
-          "summaryBySize": [
-            { "size": "S3", "count": 2, "entryCount": 1 }
-          ]
-        }
-      ],
-      "weaponsUtilitySummary": {
-        "bySection": [
-          {
-            "section": "Weapons",
-            "size": "S3",
-            "count": 2,
-            "entryCount": 1
-          }
-        ]
-      }
-    }
-  ]
-}
-```
+`docs/ship-details.json` keeps the Hangar Express overview, technical tiles, equipment sections, flat entries, summaries and manufacturer assets.
 
-`docs/limited-ships.json` publishes alpha limited-ship purchase targets:
-
-```json
-{
-  "ships": [
-    {
-      "id": "gladius-standalone",
-      "name": "Gladius",
-      "manufacturer": "Aegis Dynamics",
-      "priceUsd": 90,
-      "availabilitySlots": [
-        {
-          "startsAt": "2026-05-01T00:00:00Z",
-          "endsAt": "2026-12-31T23:59:59Z"
-        }
-      ],
-      "storeUrl": "https://robertsspaceindustries.com/pledge/ships/gladius/Gladius",
-      "imageUrl": "https://therealwisewolfholo.github.io/StarCitizen-Info/media/ships/99a752429ba21a9f1652b65de7d23ed4c4c47ea737b4bc624fb7a727e81be439.webp"
-    }
-  ]
-}
-```
-
-`docs/item-translations/zh-Hans.json` publishes strict display translations for Hangar item names:
-
-```json
-{
-  "generatedAt": "2026-06-10T00:00:00.000Z",
-  "locale": "zh-Hans",
-  "version": 1,
-  "count": 2,
-  "sourceCount": 267,
-  "entries": [
-    {
-      "source": "F8C Lightning",
-      "translation": "F8C 闪电",
-      "kind": "ship",
-      "aliases": ["Anvil F8C Lightning"]
-    },
-    {
-      "source": "Package - Praetorian Pack",
-      "translation": "组合包 - 禁卫包",
-      "kind": "package",
-      "aliases": []
-    },
-    {
-      "source": "Standalone Ships",
-      "translation": "独立舰船",
-      "kind": "keyword",
-      "aliases": ["Standalone Ship"]
-    }
-  ]
-}
-```
-
-Notes for `item-translations/zh-Hans.json`:
-
-- `source` is the exact English display text clients should match after trimming, case-folding, and whitespace normalization.
-- `aliases` are alternate exact English keys that resolve to the same `translation`.
-- `kind` is an advisory grouping label such as `ship`, `vehicle`, `package`, `keyword`, `upgrade`, `flair`, or `perk`.
-- The source file may include blank `translation` values as draft placeholders.
-- The build publishes only entries with non-empty translations and records the full draft size in `sourceCount`.
-- The build rejects empty `source`/`kind` values, invalid locales, non-positive versions, empty entry lists, and duplicate `source` or alias keys.
-- Clients should leave unmatched item text unchanged.
-
-Notes for `ship-details.json`:
-
-- `technicalSpecs`, `size`, `minCrew`, and `maxCrew` come from the pledge vehicle list.
-- `description`, `technicalSections`, and `specificationSections` are sourced from SPViewer where a SPViewer performance page is available.
-- `detailSource.lastSuccessfulUpdateAt` records the most recent successful SPViewer detail scrape. If the last SPViewer scrape is less than 23 hours old, or if SPViewer is temporarily unavailable, the generator reuses the previous detail snapshot and leaves this timestamp unchanged.
-- `specificationSections` mirrors the SPViewer loadout sections and preserves per-card `count`, `size`, `name`, and `subtitle`.
-- `componentSummary` and `weaponsUtilitySummary` provide pre-aggregated size counts so clients can answer questions like "how many S3 weapons are mounted?" without reparsing the raw cards.
-- Concept or production-hold ships that do not have a SPViewer performance page still keep the list-source metadata and publish empty detail/loadout sections with an `unavailableReason`.
+- Membership and spelling follow `ships.json`. Real listings match on RSI ID, normalized model name and manufacturer. Only explicit hidden display aliases mirror the same record. Separate editions have no borrowed stock equipment or RSI ID.
+- `storeAvailable` and `storeAvailability` reflect the catalog sale flag at `storeAvailabilitySource.generatedAt`. `pledgeAvailability` describes the normal wiki sale category. Neither field predicts the other. `productionStatus` preserves RSI state and `inGameStatus` displays that state when available.
+- RSI takes precedence for size, crew, career, role and status. The Matrix is checked first, then the matching RSI listing for missing fields. Verified Bucket data fills remaining gaps. Separate editions never inherit their base listing’s specifications. The `bucket` object retains the source classifications alongside the selected values, including discrepancies. Unverified matches stay absent.
+- `technicalSpecs` carries measurements and units. Zero cargo is valid. Unknown dimensions are omitted. `technicalSections` flags provisional Matrix data for unreleased listings. The website supplies no patch number.
+- `specificationSections`, `componentEntries` and `weaponsUtilityEntries` preserve separate equipment cards. A nested gun has `level: 1`. Counts include mounts and per-mount quantity. A summary counts both hardware and its installed items, so its total is not a gun count. Generic hardpoints are marked as unspecified. Unknown equipment is omitted.
+- `detailSource.lastSuccessfulUpdateAt` records Matrix collection time. `matrixModifiedAt` preserves the upstream timestamp as supplied. `bucketSource` reports `live`, `cached` or `unavailable` and the last successful wiki timestamp, when known.
 - Both feeds now publish a top-level `manufacturers` directory. Each entry includes a stable `slug`, any known aliases, and `logos` with:
   - relative `path`
   - `primaryUrl` for `https://starcitizen-info.pages.dev`
@@ -350,27 +210,9 @@ Run the generator locally:
 npm run build
 ```
 
-Optional local test controls:
+Run `npm run build:details` independently with a validated catalog, events and translations in `docs/`. This updates local ship details and health. `npm run test:recovery` exercises both collectors with offline fixtures. The historical `build-ship-details-json.mjs` SPViewer scraper is outside the active build path.
 
-```bash
-SHIP_DETAILS_LIMIT=5 SPVIEWER_DETAIL_CONCURRENCY=2 node scripts/build-ship-details-json.mjs
-```
-
-Before calling StarCitizen.tools or SPViewer, the ship detail generator checks
-`SHIP_DETAILS_FRESHNESS_URLS`, which defaults to
-`https://starcitizen-info.pages.dev/ship-details.json`. If the published payload is
-less than `SHIP_DETAILS_REFRESH_MAX_AGE_HOURS` old, defaulting to 12 hours, the
-generator writes that published payload to `docs/ship-details.json` and skips the
-network refresh. Use `--force` or `FORCE_SHIP_DETAILS_REFRESH=1` to bypass this guard.
-`PREVIOUS_SHIP_DETAILS_URLS` is still used as fallback SPViewer detail data when a
-real refresh runs.
-
-If StarCitizen.tools cannot provide the pledge vehicle list, the build reuses the
-last published `ship-details.json` without changing its `generatedAt` value. The
-independent RSI `ships.json` refresh and the remaining feed publication can then
-continue. The build fails if no valid previous ship detail payload is available.
-
-That writes the latest output to:
+The two builds together maintain the following files.
 
 - `docs/ships.json`
 - `docs/ship-details.json`
@@ -381,14 +223,14 @@ That writes the latest output to:
 
 ## GitHub Pages
 
-This repo includes two GitHub Pages publish workflows.
+The catalog, details and translation feeds have separate GitHub Pages workflows.
 
 `Publish ship feed` (`.github/workflows/publish-ships.yml`) is the full refresh workflow. It:
 
 - builds the JSON feed on non-translation pushes to `main`
 - lets you run it manually with `workflow_dispatch`
 - refreshes the feed every 12 hours at `00:00 UTC` and `12:00 UTC`
-- reuses the last successful SPViewer detail snapshot when it is less than 12 hours old, while still refreshing the RSI ship list and store availability on every run
+- preserves the latest valid detail snapshot while refreshing the RSI ship list and store availability
 
 `Publish item translations` (`.github/workflows/publish-item-translations.yml`) is the translation-only workflow. It:
 
@@ -499,10 +341,12 @@ are never advanced merely because another feed publishes.
 `npm run build:details` runs the slower specification job independently. The
 `Publish ship details` workflow runs daily and can be dispatched manually. It
 hydrates the newest validated published catalog and its referenced assets before
-refreshing details. If the wiki identity list is unavailable, validated existing
-RSI catalog names/aliases seed the existing SPViewer resolver; missing measurements
-stay unknown. A full specification fallback retains its last successful timestamp.
-No alternative community API or new data licence is introduced.
+refreshing details. The collector makes one Matrix request and two Bucket queries.
+An incomplete Matrix, a mismatched listing or an oversized payload aborts the details
+write. A Bucket outage can reuse a dated wiki slice for matching records. With no
+usable wiki snapshot, the Matrix can still refresh, leaving unknown wiki fields absent.
+The collector rejects a full 500-row Bucket page to avoid silently accepting truncation.
+The output must fit the app's 8 MiB and 500,000-token limits.
 
 RSI error logs contain status, a bounded operation label, elapsed time, attempt,
 coarse content type, validated Ray ID when present and failure classification.

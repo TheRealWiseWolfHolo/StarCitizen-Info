@@ -362,8 +362,8 @@
           <div class="stat-value" id="stat-generated">-</div>
         </article>
         <article class="stat">
-          <div class="stat-label">Last successful SPViewer update</div>
-          <div class="stat-value" id="stat-spviewer">-</div>
+          <div class="stat-label">Last successful specifications update</div>
+          <div class="stat-value" id="stat-specifications">-</div>
         </article>
       </section>
 
@@ -400,11 +400,8 @@
 
       <section class="credit-panel" aria-label="Data credits">
         <strong>Data credits:</strong>
-        MSRP, production status, and ship media come from RSI. Pledge vehicle metadata such
-        as crew, size, status, and pledge availability comes from StarCitizen.tools.
-        Ship descriptions, technical sections, component data, weapon data, and loadout
-        summaries in `ship-details.json` are powered by
-        <a href="https://www.spviewer.eu/" target="_blank" rel="noreferrer">SPViewer</a>.
+        RSI supplies prices, production status and ship media.
+        <span id="specification-credit"></span>
       </section>
     </main>
 
@@ -433,7 +430,7 @@
         statPurchasable: document.getElementById("stat-purchasable"),
         statUnavailable: document.getElementById("stat-unavailable"),
         statGenerated: document.getElementById("stat-generated"),
-        statSpviewer: document.getElementById("stat-spviewer"),
+        statSpecifications: document.getElementById("stat-specifications"),
         manufacturer: document.getElementById("manufacturer"),
         availability: document.getElementById("availability"),
         status: document.getElementById("status"),
@@ -471,7 +468,15 @@
           payload.summary?.unavailableCount ?? state.ships.filter((ship) => !ship.purchasable).length
         );
         elements.statGenerated.textContent = formatTimestamp(payload.generatedAt);
-        elements.statSpviewer.textContent = formatTimestamp(
+        const source = detailPayload?.detailSource?.name;
+        document.getElementById("specification-credit").textContent =
+          source === "RSI Ship Matrix"
+            ? "Specifications and equipment come from RSI Ship Matrix." +
+              (detailPayload.bucketSource?.status === "cached"
+                ? " Additional metadata comes from a saved StarCitizen.tools snapshot."
+                : detailPayload.bucketSource?.status === "live" ? " Additional metadata comes from StarCitizen.tools." : "")
+            : source === "SPViewer" ? "Ship details come from SPViewer and StarCitizen.tools." : "";
+        elements.statSpecifications.textContent = formatTimestamp(
           detailPayload?.detailSource?.lastSuccessfulUpdateAt
         );
       }
